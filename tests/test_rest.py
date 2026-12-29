@@ -57,11 +57,17 @@ async def test_application_info(
 
 @pytest.mark.parametrize(
     "filename",
-    ["streams_one.json", "streams_none.json", "streams_without_producers.json"],
+    [
+        "streams_one.json",
+        "streams_none.json",
+        "streams_without_producers.json",
+        "streams_homekit.json",
+    ],
     ids=[
         "one stream",
         "empty",
         "without producers",
+        "producer with source",
     ],
 )
 async def test_streams_get(
@@ -78,6 +84,22 @@ async def test_streams_get(
     )
     resp = await rest_client.streams.list()
     assert resp == snapshot
+
+
+async def test_producer_prefers_url(
+    responses: aiointercept,
+    rest_client: Go2RtcRestClient,
+) -> None:
+    """Keep the producer URL when a configured source is also present."""
+    producer = {"url": "rtsp://example.com/live", "source": "camera.front"}
+    responses.get(
+        f"{URL}{_StreamClient.PATH}",
+        status=200,
+        body=json.dumps({"front": {"producers": [producer]}}),
+    )
+
+    streams = await rest_client.streams.list()
+    assert streams["front"].producers[0].url == producer["url"]
 
 
 async def test_streams_add_list(
